@@ -211,6 +211,12 @@
   .conv-ruby.has-trans { background: rgba(37,99,235,0.07); }
   .conv-rt { font-size: 0.57rem; color: var(--primary); font-weight: 700; direction: ltr; }
   .conv-voice-warn { padding: 8px 14px; background: #fef9c3; border: 1px solid #fde68a; border-radius: 8px; font-size: 0.8rem; color: #92400e; margin-bottom: 12px; display: none; }
+  .conv-mic-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; flex-shrink: 0; }
+  .conv-mic-btn { font-size: 1.25rem; background: #f0f9ff; border: 1px solid #93c5fd; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.15s, box-shadow 0.15s; }
+  .conv-mic-btn:hover { background: var(--primary-light); }
+  .conv-mic-btn.listening { background: #fef2f2; border-color: #f87171; animation: mic-pulse 1s ease-in-out infinite; }
+  .conv-mic-label { font-size: 0.62rem; color: var(--text-muted); white-space: nowrap; }
+  @keyframes mic-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.35); } 50% { box-shadow: 0 0 0 6px rgba(239,68,68,0); } }
   </style>
 </head>
 <body>
@@ -487,6 +493,10 @@
         </div>
         <div class="conv-thread" id="convThread"></div>
         <div style="display:flex;gap:8px;align-items:center;">
+          <div id="convMicWrap" class="conv-mic-wrap" style="display:none;">
+            <button id="convMicBtn" class="conv-mic-btn" onclick="toggleSpeechInput()" title="Speak Hebrew">🎤</button>
+            <span class="conv-mic-label">Speak Hebrew</span>
+          </div>
           <input type="text" id="convUserInput" class="conv-user-input"
                  placeholder="כתוב את תשובתך בעברית…"
                  dir="rtl"
@@ -564,6 +574,7 @@ window.addEventListener('DOMContentLoaded', () => {
   renderStoryHistory();
   renderConvHistory();
   initConvSpeech();
+  initSpeechInput();
 });
 
 // ─────────────────────────────────────────────
@@ -1359,6 +1370,43 @@ function esc(str) {
 // ─────────────────────────────────────────────
 // TAB 5 — CONVERSATION PARTNER
 // ─────────────────────────────────────────────
+let convSpeechRecog = null;
+let convSpeechActive = false;
+
+function initSpeechInput() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) return;
+  document.getElementById('convMicWrap').style.display = 'flex';
+  convSpeechRecog = new SpeechRecognition();
+  convSpeechRecog.lang = 'he-IL';
+  convSpeechRecog.interimResults = false;
+  convSpeechRecog.maxAlternatives = 1;
+  convSpeechRecog.onresult = e => {
+    const transcript = e.results[0][0].transcript;
+    document.getElementById('convUserInput').value = transcript;
+  };
+  convSpeechRecog.onend = () => {
+    convSpeechActive = false;
+    document.getElementById('convMicBtn').classList.remove('listening');
+  };
+  convSpeechRecog.onerror = () => {
+    convSpeechActive = false;
+    document.getElementById('convMicBtn').classList.remove('listening');
+  };
+}
+
+function toggleSpeechInput() {
+  if (!convSpeechRecog) return;
+  if (convSpeechActive) {
+    convSpeechRecog.stop();
+  } else {
+    convSpeechActive = true;
+    document.getElementById('convMicBtn').classList.add('listening');
+    document.getElementById('convUserInput').value = '';
+    convSpeechRecog.start();
+  }
+}
+
 function initConvSpeech() {
   if (!window.speechSynthesis) return;
   function findVoice() {
