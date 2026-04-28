@@ -189,6 +189,28 @@
   .retranslate-btn { background: none; border: 1px solid #cbd5e1; color: var(--text-muted); padding: 3px 8px; border-radius: 5px; font-size: 0.72rem; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
   .retranslate-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
   .retranslate-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* ── Conversation Partner ── */
+  .conv-topic-input { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.875rem; font-family: inherit; outline: none; transition: border-color 0.15s; }
+  .conv-topic-input:focus { border-color: var(--primary); }
+  .conv-user-input { flex: 1; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; font-family: inherit; outline: none; transition: border-color 0.15s; }
+  .conv-user-input:focus { border-color: var(--primary); }
+  .conv-thread { display: flex; flex-direction: column; gap: 12px; max-height: 540px; overflow-y: auto; margin-bottom: 16px; padding: 4px 0; }
+  .conv-turn { display: flex; flex-direction: column; }
+  .conv-turn.claude-turn { align-items: flex-end; }
+  .conv-turn.user-turn  { align-items: flex-start; }
+  .conv-label { font-size: 0.68rem; color: var(--text-muted); margin-bottom: 3px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+  .conv-bubble { max-width: 82%; padding: 10px 14px; border-radius: 12px; direction: rtl; font-size: 1.1rem; line-height: 2.9; }
+  .conv-bubble.claude-bubble { background: var(--primary-light); border-radius: 12px 12px 2px 12px; }
+  .conv-bubble.user-bubble  { background: #f1f5f9; border: 1px solid var(--border); border-radius: 12px 12px 12px 2px; }
+  .conv-speak-btn { font-size: 0.7rem; color: var(--primary); background: none; border: 1px solid #93c5fd; border-radius: 4px; padding: 2px 8px; cursor: pointer; margin-top: 4px; align-self: flex-end; }
+  .conv-speak-btn:hover { background: var(--primary-light); }
+  .conv-correction { background: #fef9c3; border: 1px solid #fde68a; border-radius: 8px; padding: 7px 12px; font-size: 0.8rem; color: #78350f; direction: ltr; text-align: left; max-width: 90%; line-height: 1.5; }
+  .conv-ruby { cursor: pointer; border-radius: 3px; padding: 0 2px; transition: background 0.1s; ruby-align: center; }
+  .conv-ruby:hover { background: rgba(37,99,235,0.12); }
+  .conv-ruby.has-trans { background: rgba(37,99,235,0.07); }
+  .conv-rt { font-size: 0.57rem; color: var(--primary); font-weight: 700; direction: ltr; }
+  .conv-voice-warn { padding: 8px 14px; background: #fef9c3; border: 1px solid #fde68a; border-radius: 8px; font-size: 0.8rem; color: #92400e; margin-bottom: 12px; display: none; }
   </style>
 </head>
 <body>
@@ -211,6 +233,7 @@
     <button class="tab-btn"        onclick="switchTab('translate', this)">Click-to-Translate</button>
     <button class="tab-btn"        onclick="switchTab('journal',   this)">Hebrew Journal</button>
     <button class="tab-btn"        onclick="switchTab('story',     this)">Story Generator</button>
+    <button class="tab-btn"        onclick="switchTab('convo',     this)">Conversation Partner</button>
   </div>
 </nav>
 
@@ -423,6 +446,74 @@
     </div>
   </div>
 
+  <!-- ═══ TAB 5: CONVERSATION PARTNER ═══ -->
+  <div class="tab-panel" id="tab-convo">
+
+    <!-- Setup card -->
+    <div class="card" id="convSetupCard">
+      <p class="card-title">Start a Hebrew Conversation</p>
+      <div class="level-pills" id="convLevelPills">
+        <button class="level-pill active" data-level="beginner"     onclick="pickConvLevel(this)">Beginner</button>
+        <button class="level-pill"        data-level="intermediate" onclick="pickConvLevel(this)">Intermediate</button>
+        <button class="level-pill"        data-level="advanced"     onclick="pickConvLevel(this)">Advanced</button>
+      </div>
+      <div style="margin-top:14px;">
+        <label style="font-size:0.82rem;color:var(--text-muted);display:block;margin-bottom:6px;">Conversation topic</label>
+        <input type="text" id="convTopicInput" class="conv-topic-input"
+               placeholder="e.g. food, travel, sports, my day…"
+               onkeydown="if(event.key==='Enter')startConversation()" />
+      </div>
+      <div class="action-row">
+        <button class="btn" onclick="startConversation()">Start Conversation</button>
+        <span class="loading" id="convStartLoad"><span class="spinner"></span> Starting…</span>
+        <span class="error-msg" id="convErr"></span>
+      </div>
+    </div>
+
+    <!-- Voice availability warning -->
+    <div class="conv-voice-warn" id="convVoiceWarn">
+      No Hebrew voice found in your browser — conversation will continue without audio playback.
+    </div>
+
+    <!-- Active conversation area -->
+    <div id="convArea" style="display:none;">
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <div>
+            <p class="card-title" style="margin-bottom:2px;">Conversation</p>
+            <div style="font-size:0.78rem;color:var(--text-muted);" id="convMeta"></div>
+          </div>
+          <button class="btn-ghost" onclick="endConversation()">End &amp; Save</button>
+        </div>
+        <div class="conv-thread" id="convThread"></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="convUserInput" class="conv-user-input"
+                 placeholder="כתוב את תשובתך בעברית…"
+                 dir="rtl"
+                 onkeydown="if(event.key==='Enter')sendConvoMessage()" />
+          <button class="btn" id="convSendBtn" onclick="sendConvoMessage()">Send</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+          <span class="loading" id="convSendLoad"><span class="spinner"></span> Thinking…</span>
+          <span class="error-msg" id="convSendErr"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Past conversations history -->
+    <div class="history-section" id="histSection-convo" style="display:none;">
+      <button class="history-toggle" onclick="toggleHistory('convo')">
+        <span class="history-title">Past Conversations <span class="history-count" id="histCount-convo">0</span></span>
+        <span class="history-chevron" id="histChevron-convo">▼</span>
+      </button>
+      <div class="history-body" id="histBody-convo" style="display:none;">
+        <div class="history-actions"><button class="btn-ghost" onclick="clearConvHistory()">Clear all</button></div>
+        <div id="histList-convo"></div>
+      </div>
+    </div>
+
+  </div>
+
 </main>
 
 <script>
@@ -433,10 +524,19 @@ let vocab       = JSON.parse(localStorage.getItem('hla_vocab')             || '[
 let histExplainer = JSON.parse(localStorage.getItem('hla_history_explainer') || '[]');
 let histJournal   = JSON.parse(localStorage.getItem('hla_history_journal')   || '[]');
 let histStory     = JSON.parse(localStorage.getItem('hla_history_story')     || '[]');
+let histConvo     = JSON.parse(localStorage.getItem('hla_history_convo')     || '[]');
 
 let storyLevel  = 'beginner';
 let storyLength = 'short';
 let journalMode = 'heb';
+
+let convLevel       = 'beginner';
+let convTopic       = '';
+let convMessages    = [];
+let convActive      = false;
+let convHebrewVoice = null;
+const convWordCache = {};
+const CONV_HIST_MAX = 20;
 
 const tabChatHistory = { explainer: [], translate: [], journal: [], story: [] };
 const tabChatContext  = { explainer: '', translate: '', journal: '', story: '' };
@@ -462,6 +562,8 @@ window.addEventListener('DOMContentLoaded', () => {
   renderExplainerHistory();
   renderJournalHistory();
   renderStoryHistory();
+  renderConvHistory();
+  initConvSpeech();
 });
 
 // ─────────────────────────────────────────────
@@ -1252,6 +1354,314 @@ function renderMarkdown(text) {
 function esc(str) {
   if (str == null) return '';
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─────────────────────────────────────────────
+// TAB 5 — CONVERSATION PARTNER
+// ─────────────────────────────────────────────
+function initConvSpeech() {
+  if (!window.speechSynthesis) return;
+  function findVoice() {
+    convHebrewVoice = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith('he')) || null;
+  }
+  findVoice();
+  speechSynthesis.onvoiceschanged = findVoice;
+}
+
+function speakHebrew(text) {
+  if (!window.speechSynthesis || !convHebrewVoice) return;
+  speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(stripNikkud(text));
+  utt.voice = convHebrewVoice;
+  utt.lang  = 'he-IL';
+  utt.rate  = 0.9;
+  speechSynthesis.speak(utt);
+}
+
+function pickConvLevel(btn) {
+  document.querySelectorAll('#convLevelPills .level-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  convLevel = btn.dataset.level;
+}
+
+const convLevelDesc = {
+  beginner:     'beginner — simple present tense only, very common everyday words, short sentences (4-6 words max)',
+  intermediate: 'intermediate — mix of past and present tense, varied vocabulary, natural compound sentences',
+  advanced:     'advanced — all tenses, rich vocabulary, idiomatic Israeli expressions, complex sentence structures'
+};
+
+function buildConvSystem() {
+  return `You are a friendly young Israeli having a casual text conversation in Hebrew about "${convTopic}".
+Difficulty: ${convLevelDesc[convLevel]}
+
+Critical rules:
+- Every word of your Hebrew output MUST include nikkud (vowel diacritics)
+- Write exactly like an Israeli friend texting — casual, colloquial, natural
+- Keep responses short (1-3 sentences) to feel like a real text chat
+- When the user sends a Hebrew response, check it for grammar or spelling errors
+- Always respond in this exact JSON format with no markdown or code block:
+  {"correction":"only if errors — brief English note e.g. You wrote X — better would be Y. Omit field entirely if no errors.","message":"your Hebrew reply with full nikkud"}`;
+}
+
+async function startConversation() {
+  convTopic = document.getElementById('convTopicInput').value.trim();
+  if (!convTopic) { document.getElementById('convErr').textContent = 'Please enter a topic first.'; return; }
+  document.getElementById('convErr').textContent = '';
+  showLoading('convStartLoad');
+  convMessages = [];
+  convActive   = true;
+  document.getElementById('convThread').innerHTML = '';
+
+  const warn = document.getElementById('convVoiceWarn');
+  warn.style.display = (!convHebrewVoice && window.speechSynthesis) ? 'block' : 'none';
+
+  try {
+    const raw = await claudeMessages(
+      [{ role: 'user', content: `Start a casual Hebrew conversation about "${convTopic}". Return ONLY raw JSON (no markdown): {"message":"opening Hebrew sentence or question with nikkud"}` }],
+      buildConvSystem(), 512
+    );
+    let json;
+    try { json = parseJSON(raw); } catch { json = { message: raw.trim() }; }
+    const heb = (json.message || raw).trim();
+    convMessages.push({ role: 'claude', text: heb });
+    appendConvTurn('claude', heb, null);
+    speakHebrew(heb);
+    document.getElementById('convSetupCard').style.display = 'none';
+    document.getElementById('convArea').style.display     = 'block';
+    document.getElementById('convMeta').textContent = `${convTopic} · ${convLevel}`;
+    setTimeout(() => document.getElementById('convUserInput').focus(), 50);
+  } catch(e) {
+    document.getElementById('convErr').textContent = e.message;
+    convActive = false;
+  } finally {
+    hideLoading('convStartLoad');
+  }
+}
+
+async function sendConvoMessage() {
+  const inp  = document.getElementById('convUserInput');
+  const text = inp.value.trim();
+  if (!text || !convActive) return;
+  inp.value = '';
+  const sendBtn = document.getElementById('convSendBtn');
+  sendBtn.disabled = true;
+  document.getElementById('convSendErr').textContent = '';
+  showLoading('convSendLoad');
+
+  convMessages.push({ role: 'user', text });
+  appendConvTurn('user', text, null);
+
+  try {
+    const apiMsgs = buildConvApiMsgs();
+    const raw = await claudeMessages(apiMsgs, buildConvSystem(), 512);
+    let json;
+    try { json = parseJSON(raw); } catch { json = { message: raw.trim() }; }
+    const correction = json.correction || null;
+    const heb = (json.message || raw).trim();
+    convMessages.push({ role: 'claude', text: heb, correction });
+    appendConvTurn('claude', heb, correction);
+    speakHebrew(heb);
+  } catch(e) {
+    document.getElementById('convSendErr').textContent = e.message;
+    convMessages.pop();
+  } finally {
+    sendBtn.disabled = false;
+    hideLoading('convSendLoad');
+    inp.focus();
+  }
+}
+
+function buildConvApiMsgs() {
+  // Bootstrap user prompt starts the history so roles alternate correctly
+  const msgs = [
+    { role: 'user', content: `Start a casual Hebrew conversation about "${convTopic}". Return ONLY raw JSON (no markdown): {"message":"opening Hebrew sentence or question with nikkud"}` }
+  ];
+  for (const m of convMessages) {
+    if (m.role === 'claude') {
+      msgs.push({ role: 'assistant', content: JSON.stringify({ message: m.text }) });
+    } else {
+      msgs.push({ role: 'user', content: m.text });
+    }
+  }
+  return msgs;
+}
+
+function appendConvTurn(role, text, correction) {
+  const thread = document.getElementById('convThread');
+  const turn   = document.createElement('div');
+  turn.className = `conv-turn ${role}-turn`;
+
+  if (correction) {
+    const corrEl = document.createElement('div');
+    corrEl.className = 'conv-correction';
+    corrEl.innerHTML = `<strong>Small note:</strong> ${esc(correction)}`;
+    turn.appendChild(corrEl);
+  }
+
+  const label = document.createElement('div');
+  label.className = 'conv-label';
+  label.textContent = role === 'claude' ? 'Claude' : 'You';
+  turn.appendChild(label);
+
+  const bubble = document.createElement('div');
+  bubble.className = `conv-bubble ${role}-bubble`;
+  if (role === 'claude') {
+    bubble.innerHTML = makeConvClickable(text);
+  } else {
+    bubble.dir = 'rtl';
+    bubble.textContent = text;
+  }
+  turn.appendChild(bubble);
+
+  if (role === 'claude') {
+    const speakBtn = document.createElement('button');
+    speakBtn.className = 'conv-speak-btn';
+    speakBtn.textContent = '▶ Listen';
+    speakBtn.onclick = () => speakHebrew(text);
+    turn.appendChild(speakBtn);
+  }
+
+  thread.appendChild(turn);
+  thread.scrollTop = thread.scrollHeight;
+}
+
+function makeConvClickable(text) {
+  return text.split(/(\s+)/).map(tok => {
+    if (/^\s+$/.test(tok)) return tok;
+    const clean = tok.replace(/[.,!?;:"״׃\-]/g, '').trim();
+    if (!clean) return esc(tok);
+    const trail = tok.slice(clean.length);
+    return `<ruby class="conv-ruby" data-word="${esc(clean)}" onclick="clickConvWord(this)"><span>${esc(clean)}</span><rt class="conv-rt"></rt></ruby>${esc(trail)}`;
+  }).join('');
+}
+
+async function clickConvWord(el) {
+  const word = el.dataset.word;
+  const bare = stripNikkud(word);
+  const rt   = el.querySelector('rt.conv-rt');
+
+  // Toggle if already fetched
+  if (rt && rt.dataset.meaning) {
+    if (rt.textContent) {
+      rt.textContent = '';
+      el.classList.remove('has-trans');
+    } else {
+      rt.textContent = rt.dataset.meaning;
+      el.classList.add('has-trans');
+    }
+    return;
+  }
+
+  // Use cache
+  if (convWordCache[bare]) {
+    if (rt) { rt.textContent = convWordCache[bare]; rt.dataset.meaning = convWordCache[bare]; }
+    el.classList.add('has-trans');
+    return;
+  }
+
+  el.style.opacity = '0.5';
+  try {
+    const raw = await claude(`Translate the Hebrew word "${word}" to English. Return ONLY raw JSON: {"meaning":"1-3 word English translation"}`);
+    const json = parseJSON(raw);
+    const meaning = json.meaning || '?';
+    convWordCache[bare] = meaning;
+    if (rt) { rt.textContent = meaning; rt.dataset.meaning = meaning; }
+    el.classList.add('has-trans');
+  } catch {
+    if (rt) { rt.textContent = '?'; rt.dataset.meaning = '?'; }
+    el.classList.add('has-trans');
+  } finally {
+    el.style.opacity = '';
+  }
+}
+
+function endConversation() {
+  if (!convActive) return;
+  convActive = false;
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (convMessages.length > 1) {
+    saveConvEntry(convTopic, convLevel, [...convMessages]);
+  }
+  document.getElementById('convArea').style.display      = 'none';
+  document.getElementById('convSetupCard').style.display = 'block';
+  document.getElementById('convThread').innerHTML = '';
+  convMessages = [];
+}
+
+function saveConvEntry(topic, level, messages) {
+  const entry = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+    timestamp: new Date().toISOString(),
+    topic, level,
+    messages: messages.map(m => ({ role: m.role, text: m.text, correction: m.correction || null }))
+  };
+  histConvo.unshift(entry);
+  if (histConvo.length > CONV_HIST_MAX) histConvo.pop();
+  localStorage.setItem('hla_history_convo', JSON.stringify(histConvo));
+  renderConvHistory();
+}
+
+function renderConvHistory() {
+  const section = document.getElementById('histSection-convo');
+  document.getElementById('histCount-convo').textContent = histConvo.length;
+  section.style.display = histConvo.length > 0 ? 'block' : 'none';
+  document.getElementById('histList-convo').innerHTML = histConvo.map(e => {
+    const first   = e.messages.find(m => m.role === 'claude');
+    const preview = first ? esc(first.text.slice(0, 70)) + (first.text.length > 70 ? '…' : '') : '';
+    return `<div class="history-item">
+      <div class="history-item-header">
+        <div style="flex:1;">
+          <div style="font-size:0.85rem;font-weight:600;margin-bottom:2px;">${esc(e.topic)} <span style="font-size:0.76rem;font-weight:400;color:var(--text-muted);">· ${esc(e.level)}</span></div>
+          <div dir="rtl" style="font-size:0.8rem;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${preview}</div>
+        </div>
+        <span class="history-item-time">${fmtDate(e.timestamp)}</span>
+        <button class="history-del-btn" onclick="event.stopPropagation();deleteConvEntry('${e.id}')" title="Delete">×</button>
+      </div>
+      <div class="history-item-meta">${e.messages.length} messages</div>
+      <div id="conv-transcript-${e.id}" style="display:none;margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+        ${renderConvTranscript(e.messages)}
+      </div>
+      <button class="btn-ghost" style="margin-top:8px;font-size:0.75rem;" onclick="toggleConvTranscript('${e.id}',this)">Show transcript</button>
+    </div>`;
+  }).join('') || '<div class="empty-state">No conversations saved yet.</div>';
+}
+
+function renderConvTranscript(messages) {
+  return messages.map(m => {
+    let html = '';
+    if (m.correction) {
+      html += `<div style="font-size:0.75rem;background:#fef9c3;border-radius:4px;padding:4px 8px;margin-bottom:5px;color:#78350f;direction:ltr;"><strong>Note:</strong> ${esc(m.correction)}</div>`;
+    }
+    const isC = m.role === 'claude';
+    const align  = isC ? 'flex-end'  : 'flex-start';
+    const bg     = isC ? 'var(--primary-light)' : '#f1f5f9';
+    const border = isC ? '' : 'border:1px solid var(--border);';
+    const radius = isC ? '12px 12px 2px 12px' : '12px 12px 12px 2px';
+    html += `<div style="display:flex;justify-content:${align};margin-bottom:7px;">
+      <div style="max-width:85%;background:${bg};${border}border-radius:${radius};padding:7px 12px;font-size:0.95rem;direction:rtl;line-height:1.9;">${esc(m.text)}</div>
+    </div>`;
+    return html;
+  }).join('');
+}
+
+function toggleConvTranscript(id, btn) {
+  const el   = document.getElementById('conv-transcript-' + id);
+  const open = el.style.display !== 'none';
+  el.style.display = open ? 'none' : 'block';
+  btn.textContent  = open ? 'Show transcript' : 'Hide transcript';
+}
+
+function deleteConvEntry(id) {
+  histConvo = histConvo.filter(x => x.id !== id);
+  localStorage.setItem('hla_history_convo', JSON.stringify(histConvo));
+  renderConvHistory();
+}
+
+function clearConvHistory() {
+  if (!confirm('Clear all conversation history?')) return;
+  histConvo = [];
+  localStorage.setItem('hla_history_convo', '[]');
+  renderConvHistory();
 }
 </script>
 </body>
