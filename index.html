@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hebrew Learning App</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-light: #dbeafe;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --green: #16a34a;
+      --green-light: #dcfce7;
+      --yellow-light: #fef9c3;
+      --error: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 24px; }
+    .header-inner { max-width: 960px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .app-title { font-size: 1.15rem; font-weight: 700; color: var(--primary); letter-spacing: -0.3px; }
+    .api-row { display: flex; align-items: center; gap: 8px; }
+    .api-row label { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; }
+    .api-row input { width: 240px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.8rem; outline: none; transition: border-color 0.15s; }
+    .api-row input:focus { border-color: var(--primary); }
+    .api-row button { padding: 6px 14px; background: var(--primary); color: #fff; border: none; border-radius: 6px; font-size: 0.8rem; cursor: pointer; font-weight: 500; }
+    .api-saved { font-size: 0.75rem; color: var(--green); font-weight: 500; }
+
+    nav { background: var(--surface); border-bottom: 1px solid var(--border); }
+    .nav-inner { max-width: 960px; margin: 0 auto; display: flex; overflow-x: auto; }
+    .tab-btn { padding: 11px 20px; background: none; border: none; border-bottom: 2px solid transparent; font-size: 0.875rem; color: var(--text-muted); cursor: pointer; white-space: nowrap; transition: color 0.15s, border-color 0.15s; }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+
+    main { max-width: 960px; margin: 0 auto; padding: 24px 20px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+    .card-title { font-size: 0.9rem; font-weight: 600; color: var(--text); margin-bottom: 12px; }
+
+    textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; resize: vertical; font-family: inherit; line-height: 1.6; outline: none; transition: border-color 0.15s; }
+    textarea:focus { border-color: var(--primary); }
+    textarea[dir="rtl"] { direction: rtl; text-align: right; }
+
+    .btn { padding: 8px 18px; background: var(--primary); color: #fff; border: none; border-radius: 8px; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: opacity 0.15s; }
+    .btn:hover { opacity: 0.88; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-ghost { background: none; border: 1px solid var(--border); color: var(--text-muted); padding: 5px 12px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; }
+    .btn-ghost:hover { border-color: #94a3b8; color: var(--text); }
+
+    .action-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+
+    .loading { display: none; align-items: center; gap: 7px; font-size: 0.8rem; color: var(--text-muted); }
+    .spinner { width: 14px; height: 14px; border: 2px solid #cbd5e1; border-top-color: var(--primary); border-radius: 50%; animation: spin 0.55s linear infinite; flex-shrink: 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error-msg { font-size: 0.8rem; color: var(--error); }
+    .empty-state { text-align: center; padding: 28px 16px; color: var(--text-muted); font-size: 0.85rem; }
+
+    /* ── Text Explainer ── */
+    .overall-trans-box { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 16px; font-size: 0.9rem; line-height: 1.65; color: var(--text); margin-bottom: 16px; }
+    .word-grid { display: flex; flex-wrap: wrap; gap: 10px; direction: rtl; margin-bottom: 20px; }
+    .word-tile { background: var(--primary-light); border-radius: 8px; padding: 8px 12px; text-align: center; min-width: 72px; position: relative; cursor: pointer; transition: outline 0.1s; }
+    .word-tile.multi-sel { outline: 2px solid var(--primary); background: #bfdbfe; }
+    .word-tile .w-hebrew { font-size: 1.25rem; font-weight: 700; display: block; direction: rtl; }
+    .word-tile .w-roman { font-size: 0.68rem; color: #6b7280; display: block; margin-top: 1px; }
+    .word-tile .w-trans { font-size: 0.75rem; color: var(--primary); font-weight: 600; display: block; margin-top: 2px; }
+    .word-tile .w-pos { font-size: 0.62rem; color: #94a3b8; font-style: italic; display: block; margin-top: 1px; }
+    .word-tile .add-vocab-btn { display: block; margin: 5px auto 0; padding: 2px 8px; font-size: 0.6rem; background: none; border: 1px solid #93c5fd; border-radius: 4px; color: var(--primary); cursor: pointer; white-space: nowrap; transition: all 0.15s; }
+    .word-tile .add-vocab-btn:hover { background: var(--primary-light); }
+    .word-tile .add-vocab-btn.saved { background: var(--green-light); border-color: #86efac; color: var(--green); cursor: default; }
+    .analysis-box { background: #f8fafc; border-radius: 8px; padding: 14px 16px; font-size: 0.875rem; line-height: 1.75; color: var(--text); white-space: pre-wrap; }
+
+    /* ── Multi-select bar ── */
+    .msel-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--primary-light); border: 1px solid #93c5fd; border-radius: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .msel-label { font-size: 0.82rem; color: var(--primary); font-weight: 600; flex: 1; }
+    .msel-add-btn { padding: 5px 14px; background: var(--primary); color: #fff; border: none; border-radius: 6px; font-size: 0.8rem; cursor: pointer; font-weight: 500; }
+    .msel-add-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .msel-clear-btn { padding: 5px 10px; background: none; border: 1px solid #93c5fd; color: var(--primary); border-radius: 6px; font-size: 0.8rem; cursor: pointer; }
+
+    /* ── Click-to-Translate ── */
+    .hebrew-display { direction: rtl; font-size: 1.2rem; line-height: 2.2; padding: 14px 16px; background: #f8fafc; border-radius: 8px; word-spacing: 4px; }
+    .hw { cursor: pointer; border-radius: 4px; padding: 1px 3px; transition: background 0.1s; display: inline-block; }
+    .hw:hover { background: var(--primary-light); }
+    .hw.done  { background: var(--green-light); }
+    .hw.multi-sel { background: #fde68a !important; }
+    .translate-info { margin-top: 10px; padding: 10px 14px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; font-size: 0.875rem; display: none; }
+    .translate-info .ti-word { font-size: 1.1rem; font-weight: 700; direction: rtl; }
+    .translate-info .ti-roman { color: var(--text-muted); font-size: 0.8rem; }
+    .translate-info .ti-meaning { margin-top: 2px; color: var(--green); font-weight: 600; }
+
+    /* ── Vocab list ── */
+    .vocab-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .vocab-count { font-size: 0.75rem; background: var(--primary-light); color: var(--primary); padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+    .vocab-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.875rem; }
+    .vocab-item:last-child { border-bottom: none; }
+    .vi-hebrew { font-size: 1.05rem; font-weight: 700; direction: rtl; min-width: 60px; text-align: right; }
+    .vi-roman { color: var(--text-muted); font-size: 0.78rem; flex: 1; }
+    .vi-meaning { color: var(--primary); font-weight: 500; flex: 2; }
+    .vi-del { background: none; border: none; color: #cbd5e1; cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 2px 4px; border-radius: 4px; flex-shrink: 0; }
+    .vi-del:hover { color: var(--error); background: #fee2e2; }
+
+    /* ── Journal ── */
+    .feedback-box { font-size: 0.875rem; line-height: 1.8; white-space: pre-wrap; color: var(--text); }
+    .mode-toggle { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 14px; width: fit-content; }
+    .mode-toggle-btn { padding: 7px 16px; font-size: 0.82rem; background: none; border: none; cursor: pointer; color: var(--text-muted); transition: all 0.15s; font-weight: 500; }
+    .mode-toggle-btn.active { background: var(--primary); color: #fff; }
+    .hw-journal { cursor: pointer; border-radius: 3px; padding: 1px 3px; transition: background 0.1s; display: inline-block; }
+    .hw-journal:hover { background: var(--primary-light); }
+    .hw-journal.selected { background: var(--yellow-light); }
+    .hw-journal.multi-sel { background: #fde68a !important; }
+    .journal-word-info { margin-top: 10px; padding: 10px 14px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; font-size: 0.875rem; display: none; direction: ltr; }
+    .jwi-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+    .jwi-hebrew { font-size: 1.1rem; font-weight: 700; direction: rtl; }
+    .jwi-roman  { color: var(--text-muted); font-size: 0.8rem; }
+    .jwi-pos    { color: #94a3b8; font-size: 0.75rem; font-style: italic; }
+    .jwi-meaning { color: var(--green); font-weight: 600; margin-bottom: 6px; }
+    .jwi-add-btn { padding: 3px 10px; font-size: 0.75rem; background: none; border: 1px solid #86efac; border-radius: 4px; color: var(--green); cursor: pointer; transition: all 0.15s; }
+    .jwi-add-btn:hover { background: var(--green-light); }
+    .jwi-add-btn.saved { opacity: 0.6; cursor: default; }
+
+    /* ── Story Generator ── */
+    .level-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .level-pill { padding: 5px 16px; border-radius: 20px; border: 1px solid var(--border); background: none; font-size: 0.82rem; color: var(--text-muted); cursor: pointer; transition: all 0.15s; }
+    .level-pill:hover { border-color: var(--primary); color: var(--primary); }
+    .level-pill.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+    .length-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .length-label { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; }
+    .story-text { direction: rtl; font-size: 1.15rem; line-height: 2.4; padding: 16px; background: #f8fafc; border-radius: 8px; }
+    .ss { cursor: pointer; padding: 1px 4px; border-radius: 4px; transition: background 0.1s; }
+    .ss:hover { background: var(--primary-light); }
+    .ss.done  { background: var(--yellow-light); }
+    .ss-trans { display: block; direction: ltr; font-size: 0.78rem; color: #475569; padding: 3px 10px 5px; margin: 0 4px 4px; background: #fff; border-left: 3px solid var(--primary); border-radius: 0 4px 4px 0; }
+    .story-hint { font-size: 0.78rem; color: var(--text-muted); }
+    .ss-chat { display: block; direction: ltr; margin: 0 4px 8px; background: #fff; border-left: 3px solid var(--primary); border-radius: 0 4px 4px 0; padding: 6px 10px; }
+    .chat-messages { font-size: 0.78rem; color: #475569; margin-bottom: 6px; }
+    .chat-q { color: var(--primary); font-weight: 600; margin-top: 6px; }
+    .chat-a { color: #374151; margin-top: 2px; padding-left: 8px; }
+    .chat-input-row { display: flex; gap: 6px; margin-top: 4px; }
+    .chat-input-row input { flex: 1; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.78rem; font-family: inherit; outline: none; }
+    .chat-input-row input:focus { border-color: var(--primary); }
+    .chat-input-row button { padding: 5px 10px; background: var(--primary); color: #fff; border: none; border-radius: 6px; font-size: 0.75rem; cursor: pointer; white-space: nowrap; }
+    .chat-input-row button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Universal chat panel ── */
+    .tab-chat-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; direction: ltr; text-align: left; }
+    .tab-chat-header { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+    .tab-chat-messages { max-height: 300px; overflow-y: auto; margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .tab-chat-messages:empty { display: none; }
+    .tc-q { align-self: flex-end; background: var(--primary); color: #fff; border-radius: 12px 12px 2px 12px; padding: 7px 12px; font-size: 0.85rem; max-width: 80%; direction: ltr; text-align: left; }
+    .tc-a { align-self: flex-start; background: #f8fafc; border: 1px solid var(--border); border-radius: 12px 12px 12px 2px; padding: 7px 12px; font-size: 0.85rem; max-width: 85%; line-height: 1.55; direction: ltr; text-align: left; }
+    .tab-chat-input-row { display: flex; gap: 8px; }
+    .tab-chat-input-row input { flex: 1; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.875rem; font-family: inherit; outline: none; }
+    .tab-chat-input-row input:focus { border-color: var(--primary); }
+    .tab-chat-input-row button { padding: 8px 16px; background: var(--primary); color: #fff; border: none; border-radius: 8px; font-size: 0.875rem; cursor: pointer; font-weight: 500; white-space: nowrap; }
+    .tab-chat-input-row button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── History sections ── */
+    .history-section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; overflow: hidden; }
+    .history-toggle { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; cursor: pointer; user-select: none; background: none; border: none; width: 100%; text-align: left; }
+    .history-toggle:hover { background: #f8fafc; }
+    .history-title { font-size: 0.875rem; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 8px; }
+    .history-count { background: var(--primary-light); color: var(--primary); font-size: 0.7rem; padding: 1px 7px; border-radius: 10px; font-weight: 600; }
+    .history-chevron { font-size: 0.75rem; color: var(--text-muted); transition: transform 0.2s; }
+    .history-chevron.open { transform: rotate(180deg); }
+    .history-body { border-top: 1px solid var(--border); padding: 12px 16px; }
+    .history-actions { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+    .history-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; transition: border-color 0.15s; }
+    .history-item:last-child { margin-bottom: 0; }
+    .history-item:hover { border-color: var(--primary); background: #fafbff; }
+    .history-item-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 3px; }
+    .history-item-preview { font-size: 0.83rem; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .history-item-time { font-size: 0.7rem; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+    .history-item-meta { font-size: 0.7rem; color: var(--text-muted); }
+    .history-del-btn { background: none; border: none; color: #cbd5e1; cursor: pointer; font-size: 1rem; padding: 0 2px; flex-shrink: 0; line-height: 1; border-radius: 3px; }
+    .history-del-btn:hover { color: var(--error); background: #fee2e2; }
+
+    /* Journal history — scrollable, not collapsible */
+    .journal-history-section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; }
+    .journal-history-hdr { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--border); }
+    .journal-history-body { max-height: 360px; overflow-y: auto; padding: 10px 16px; }
+
+  /* ── Retranslate button ── */
+  .retranslate-btn { background: none; border: 1px solid #cbd5e1; color: var(--text-muted); padding: 3px 8px; border-radius: 5px; font-size: 0.72rem; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .retranslate-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .retranslate-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <span class="app-title">Hebrew Learning App</span>
+    <div class="api-row">
+      <label for="apiKeyInput">Anthropic API Key:</label>
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-..." autocomplete="off" />
+      <button onclick="saveKey()">Save</button>
+      <span class="api-saved" id="keySavedMsg"></span>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <div class="nav-inner">
+    <button class="tab-btn active" onclick="switchTab('explainer', this)">Text Explainer</button>
+    <button class="tab-btn"        onclick="switchTab('translate', this)">Click-to-Translate</button>
+    <button class="tab-btn"        onclick="switchTab('journal',   this)">Hebrew Journal</button>
+    <button class="tab-btn"        onclick="switchTab('story',     this)">Story Generator</button>
+  </div>
+</nav>
+
+<main>
+
+  <!-- ═══ TAB 1: TEXT EXPLAINER ═══ -->
+  <div class="tab-panel active" id="tab-explainer">
+    <div class="card">
+      <p class="card-title">Paste Hebrew text for a word-by-word breakdown</p>
+      <textarea id="explainerInput" dir="rtl" rows="4" placeholder="הדביקו טקסט עברי כאן..." oninput="updateExplainerCharWarn()"></textarea>
+      <div id="explainerCharWarn" style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;min-height:1.2em"></div>
+      <div class="action-row">
+        <button class="btn" onclick="analyzeText()">Analyze</button>
+        <span class="loading" id="explainLoad"><span class="spinner"></span> Analyzing…</span>
+        <span class="error-msg" id="explainErr"></span>
+      </div>
+    </div>
+
+    <div class="card" id="explainResults" style="display:none">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span class="card-title" style="margin-bottom:0">Overall Translation</span> <button class="retranslate-btn" id="retransExplainerBtn" onclick="retranslateExplainer()" title="Retranslate">↻ Retranslate</button></div>
+      <div class="overall-trans-box" id="overallTransBox"></div>
+      <div class="msel-bar" id="msel-explainer" style="display:none">
+        <span class="msel-label" id="msel-label-explainer">2 words selected</span>
+        <button class="msel-add-btn" id="msel-addbtn-explainer" onclick="addPhraseToVocab('explainer')">+ Add phrase to Vocab</button>
+        <button class="msel-clear-btn" onclick="clearMultiSel('explainer')">Clear</button>
+      </div>
+      <p class="card-title">Word Breakdown <small style="font-weight:400;color:var(--text-muted);font-size:0.75rem">— click tiles to select for phrase</small></p>
+      <div class="word-grid" id="wordGrid"></div>
+      <p class="card-title">Sentence Analysis</p>
+      <div class="analysis-box" id="analysisBox"></div>
+    </div>
+
+    <div class="tab-chat-panel" id="chat-explainer" style="display:none">
+      <div class="tab-chat-header">Ask about this text</div>
+      <div class="tab-chat-messages" id="chatMsgs-explainer"></div>
+      <div class="tab-chat-input-row">
+        <input type="text" id="chatInp-explainer" placeholder="Ask a question about this text..."
+               onkeydown="if(event.key==='Enter')sendTabChat('explainer')" />
+        <button id="chatBtn-explainer" onclick="sendTabChat('explainer')">Ask</button>
+      </div>
+    </div>
+
+    <div class="history-section" id="histSection-explainer" style="display:none">
+      <button class="history-toggle" onclick="toggleHistory('explainer')">
+        <span class="history-title">History <span class="history-count" id="histCount-explainer">0</span></span>
+        <span class="history-chevron" id="histChevron-explainer">▼</span>
+      </button>
+      <div class="history-body" id="histBody-explainer" style="display:none">
+        <div class="history-actions"><button class="btn-ghost" onclick="clearHistory('explainer')">Clear all</button></div>
+        <div id="histList-explainer"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB 2: CLICK-TO-TRANSLATE ═══ -->
+  <div class="tab-panel" id="tab-translate">
+    <div class="card">
+      <p class="card-title">Paste Hebrew text — click any word to translate it</p>
+      <textarea id="translateInput" dir="rtl" rows="4" placeholder="הדביקו טקסט עברי כאן..."></textarea>
+      <div class="action-row">
+        <button class="btn" onclick="loadClickText()">Load Text</button>
+      </div>
+    </div>
+
+    <div class="card" id="clickCard" style="display:none">
+      <div class="hebrew-display" id="clickDisplay"></div>
+      <div class="msel-bar" id="msel-translate" style="display:none;margin-top:10px">
+        <span class="msel-label" id="msel-label-translate">2 words selected</span>
+        <button class="msel-add-btn" id="msel-addbtn-translate" onclick="addPhraseToVocab('translate')">+ Add phrase to Vocab</button>
+        <button class="msel-clear-btn" onclick="clearMultiSel('translate')">Clear</button>
+      </div>
+      <div class="translate-info" id="transInfo">
+        <div style="display:flex;align-items:baseline;gap:10px;">
+          <span class="ti-word" id="tiWord"></span>
+          <span class="ti-roman" id="tiRoman"></span>
+        </div>
+        <div class="ti-meaning" id="tiMeaning"></div>
+      </div>
+      <span class="loading" id="wordLoad" style="margin-top:8px"><span class="spinner"></span> Translating…</span>
+    </div>
+
+    <div class="card">
+      <div class="vocab-header">
+        <p class="card-title" style="margin-bottom:0">Vocabulary List</p>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="vocab-count" id="vocabCount">0</span>
+          <button class="btn-ghost" onclick="clearVocab()">Clear all</button>
+        </div>
+      </div>
+      <div id="vocabListEl"></div>
+    </div>
+
+    <div class="tab-chat-panel" id="chat-translate" style="display:none">
+      <div class="tab-chat-header">Ask about this text</div>
+      <div class="tab-chat-messages" id="chatMsgs-translate"></div>
+      <div class="tab-chat-input-row">
+        <input type="text" id="chatInp-translate" placeholder="Ask a question about this text..."
+               onkeydown="if(event.key==='Enter')sendTabChat('translate')" />
+        <button id="chatBtn-translate" onclick="sendTabChat('translate')">Ask</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB 3: HEBREW JOURNAL ═══ -->
+  <div class="tab-panel" id="tab-journal">
+    <div class="card">
+      <div class="mode-toggle">
+        <button class="mode-toggle-btn active" id="modeHebBtn" onclick="setJournalMode('heb')">Hebrew → Feedback</button>
+        <button class="mode-toggle-btn" id="modeEngBtn" onclick="setJournalMode('eng')">English → Hebrew</button>
+      </div>
+      <p class="card-title" id="journalCardTitle">Write in Hebrew — get grammar and vocabulary feedback</p>
+      <textarea id="journalInput" dir="rtl" rows="9" placeholder="כתבו כאן בעברית..."></textarea>
+      <div class="action-row">
+        <button class="btn" id="journalSubmitBtn" onclick="submitJournal()">Get Feedback</button>
+        <span class="loading" id="journalLoad"><span class="spinner"></span> Getting feedback…</span>
+        <span class="error-msg" id="journalErr"></span>
+      </div>
+    </div>
+
+    <div class="card" id="journalResult" style="display:none">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span class="card-title" style="margin-bottom:0" id="journalResultTitle">Feedback</span> <button class="retranslate-btn" id="retransJournalBtn" onclick="retranslateJournal()" style="display:none" title="Retranslate">↻ Retranslate</button></div>
+      <div class="feedback-box" id="feedbackBox"></div>
+      <div class="msel-bar" id="msel-journal" style="display:none;margin-top:10px">
+        <span class="msel-label" id="msel-label-journal">2 words selected</span>
+        <button class="msel-add-btn" id="msel-addbtn-journal" onclick="addPhraseToVocab('journal')">+ Add phrase to Vocab</button>
+        <button class="msel-clear-btn" onclick="clearMultiSel('journal')">Clear</button>
+      </div>
+      <div class="journal-word-info" id="journalWordInfo">
+        <div class="jwi-row">
+          <span class="jwi-hebrew" id="jwiHebrew"></span>
+          <span class="jwi-roman" id="jwiRoman"></span>
+          <span class="jwi-pos" id="jwiPos"></span>
+        </div>
+        <div class="jwi-meaning" id="jwiMeaning"></div>
+        <button class="jwi-add-btn" id="jwiAddBtn" onclick="addJournalWordToVocab()">+ Add to Vocab</button>
+      </div>
+      <span class="loading" id="jwLoad" style="margin-top:8px"><span class="spinner"></span> Looking up…</span>
+    </div>
+
+    <div class="tab-chat-panel" id="chat-journal" style="display:none">
+      <div class="tab-chat-header">Ask about this text</div>
+      <div class="tab-chat-messages" id="chatMsgs-journal"></div>
+      <div class="tab-chat-input-row">
+        <input type="text" id="chatInp-journal" placeholder="Ask a question about this text..."
+               onkeydown="if(event.key==='Enter')sendTabChat('journal')" />
+        <button id="chatBtn-journal" onclick="sendTabChat('journal')">Ask</button>
+      </div>
+    </div>
+
+    <div class="journal-history-section" id="histSection-journal" style="display:none">
+      <div class="journal-history-hdr">
+        <span class="history-title">Journal History <span class="history-count" id="histCount-journal">0</span></span>
+        <button class="btn-ghost" onclick="clearHistory('journal')">Clear all</button>
+      </div>
+      <div class="journal-history-body" id="histList-journal"></div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB 4: STORY GENERATOR ═══ -->
+  <div class="tab-panel" id="tab-story">
+    <div class="card">
+      <p class="card-title">Generate a Hebrew story</p>
+      <div class="level-pills" id="levelPills">
+        <button class="level-pill active" data-level="beginner"     onclick="pickLevel(this)">Beginner</button>
+        <button class="level-pill"        data-level="intermediate" onclick="pickLevel(this)">Intermediate</button>
+        <button class="level-pill"        data-level="advanced"     onclick="pickLevel(this)">Advanced</button>
+      </div>
+      <div class="length-row">
+        <span class="length-label">Length:</span>
+        <div class="level-pills" id="lengthPills">
+          <button class="level-pill active" data-length="short"  onclick="pickLength(this)">Short <small style="opacity:.7">&lt;200w</small></button>
+          <button class="level-pill"        data-length="medium" onclick="pickLength(this)">Medium <small style="opacity:.7">&lt;500w</small></button>
+          <button class="level-pill"        data-length="long"   onclick="pickLength(this)">Long <small style="opacity:.7">&lt;1000w</small></button>
+        </div>
+      </div>
+      <div class="action-row">
+        <button class="btn" onclick="generateStory()">Generate Story</button>
+        <span class="loading" id="storyLoad"><span class="spinner"></span> Writing story…</span>
+        <span class="error-msg" id="storyErr"></span>
+      </div>
+    </div>
+
+    <div class="card" id="storyCard" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:8px"><p class="card-title" style="margin-bottom:0">Story</p> <button class="retranslate-btn" id="retransStoryBtn" onclick="retranslateStory()" title="Retranslate">↻ Retranslate</button></div>
+        <span class="story-hint">Click any sentence to translate it</span>
+      </div>
+      <div class="story-text" id="storyText"></div>
+    </div>
+
+    <div class="tab-chat-panel" id="chat-story" style="display:none">
+      <div class="tab-chat-header">Ask about this story</div>
+      <div class="tab-chat-messages" id="chatMsgs-story"></div>
+      <div class="tab-chat-input-row">
+        <input type="text" id="chatInp-story" placeholder="Ask a question about this text..."
+               onkeydown="if(event.key==='Enter')sendTabChat('story')" />
+        <button id="chatBtn-story" onclick="sendTabChat('story')">Ask</button>
+      </div>
+    </div>
+
+    <div class="history-section" id="histSection-story" style="display:none">
+      <button class="history-toggle" onclick="toggleHistory('story')">
+        <span class="history-title">Story History <span class="history-count" id="histCount-story">0</span></span>
+        <span class="history-chevron" id="histChevron-story">▼</span>
+      </button>
+      <div class="history-body" id="histBody-story" style="display:none">
+        <div class="history-actions"><button class="btn-ghost" onclick="clearHistory('story')">Clear all</button></div>
+        <div id="histList-story"></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ─────────────────────────────────────────────
+// State
+// ─────────────────────────────────────────────
+let vocab       = JSON.parse(localStorage.getItem('hla_vocab')             || '[]');
+let histExplainer = JSON.parse(localStorage.getItem('hla_history_explainer') || '[]');
+let histJournal   = JSON.parse(localStorage.getItem('hla_history_journal')   || '[]');
+let histStory     = JSON.parse(localStorage.getItem('hla_history_story')     || '[]');
+
+let storyLevel  = 'beginner';
+let storyLength = 'short';
+let journalMode = 'heb';
+
+const tabChatHistory = { explainer: [], translate: [], journal: [], story: [] };
+const tabChatContext  = { explainer: '', translate: '', journal: '', story: '' };
+
+const journalWordCache = {};
+let currentJournalWord = null;
+
+// Multi-word selection: ctx -> [{word, el}]
+const multiSel = { explainer: [], translate: [], journal: [] };
+
+const HIST_MAX = { explainer: 20, journal: 20, story: 10 };
+
+// ─────────────────────────────────────────────
+// Init
+// ─────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem('hla_apikey');
+  if (saved) {
+    document.getElementById('apiKeyInput').value = saved;
+    document.getElementById('keySavedMsg').textContent = 'Key saved';
+  }
+  renderVocab();
+  renderExplainerHistory();
+  renderJournalHistory();
+  renderStoryHistory();
+});
+
+// ─────────────────────────────────────────────
+// API Key
+// ─────────────────────────────────────────────
+function saveKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) return;
+  localStorage.setItem('hla_apikey', key);
+  const msg = document.getElementById('keySavedMsg');
+  msg.textContent = 'Saved!';
+  setTimeout(() => { msg.textContent = 'Key saved'; }, 1500);
+}
+function getKey() { return localStorage.getItem('hla_apikey') || ''; }
+
+// ─────────────────────────────────────────────
+// Tabs
+// ─────────────────────────────────────────────
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ─────────────────────────────────────────────
+// Claude API
+// ─────────────────────────────────────────────
+async function claude(prompt, maxTokens = 1024) {
+  return claudeMessages([{ role: 'user', content: prompt }], undefined, maxTokens);
+}
+
+async function claudeMessages(messages, system, maxTokens = 1024) {
+  const key = getKey();
+  if (!key) throw new Error('No API key — please enter and save your Anthropic API key above.');
+  const payload = { model: 'claude-opus-4-7', max_tokens: maxTokens, messages };
+  if (system) payload.system = system;
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b?.error?.message || `Anthropic error ${res.status}`); }
+  return (await res.json()).content[0].text;
+}
+
+function parseJSON(raw) {
+  return JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim());
+}
+function showLoading(id)   { document.getElementById(id).style.display = 'flex'; }
+function hideLoading(id)   { document.getElementById(id).style.display = 'none'; }
+function setError(id, msg) { document.getElementById(id).textContent = msg; }
+function stripNikkud(str)  { return str.replace(/[ְ-ׇ]/g, '').trim(); }
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' +
+         d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+// ─────────────────────────────────────────────
+// Universal Tab Chat
+// ─────────────────────────────────────────────
+function showTabChat(tab, context) {
+  tabChatContext[tab] = context;
+  tabChatHistory[tab] = [];
+  document.getElementById('chatMsgs-' + tab).innerHTML = '';
+  document.getElementById('chat-' + tab).style.display = 'block';
+}
+
+async function sendTabChat(tab) {
+  const inp = document.getElementById('chatInp-' + tab);
+  const btn = document.getElementById('chatBtn-' + tab);
+  const q = inp.value.trim();
+  if (!q) return;
+  inp.value = '';
+  btn.disabled = true;
+  const msgs = document.getElementById('chatMsgs-' + tab);
+  const qEl = document.createElement('div'); qEl.className = 'tc-q'; qEl.dir = 'ltr'; qEl.textContent = q; msgs.appendChild(qEl);
+  const aEl = document.createElement('div'); aEl.className = 'tc-a'; aEl.dir = 'ltr'; aEl.textContent = '…'; msgs.appendChild(aEl);
+  msgs.scrollTop = msgs.scrollHeight;
+  tabChatHistory[tab].push({ role: 'user', content: q });
+  const system = `You are a helpful Hebrew language tutor. The learner is studying:\n\n${tabChatContext[tab]}\n\nAnswer questions about Hebrew grammar, vocabulary, meaning, and context concisely.`;
+  try {
+    const answer = await claudeMessages([...tabChatHistory[tab]], system);
+    aEl.innerHTML = renderMarkdown(answer.trim());
+    tabChatHistory[tab].push({ role: 'assistant', content: answer.trim() });
+  } catch (e) {
+    aEl.textContent = 'Error: ' + e.message;
+    tabChatHistory[tab].pop();
+  } finally {
+    btn.disabled = false;
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+}
+
+// ─────────────────────────────────────────────
+// Multi-word selection
+// ─────────────────────────────────────────────
+function toggleMultiSel(ctx, word, el) {
+  const idx = multiSel[ctx].findIndex(x => x.el === el);
+  if (idx >= 0) {
+    multiSel[ctx].splice(idx, 1);
+    el.classList.remove('multi-sel');
+  } else {
+    multiSel[ctx].push({ word, el });
+    el.classList.add('multi-sel');
+  }
+  updateMselBar(ctx);
+}
+
+function updateMselBar(ctx) {
+  const bar   = document.getElementById('msel-' + ctx);
+  const label = document.getElementById('msel-label-' + ctx);
+  const btn   = document.getElementById('msel-addbtn-' + ctx);
+  const n = multiSel[ctx].length;
+  if (n < 2) { bar.style.display = 'none'; return; }
+  bar.style.display = 'flex';
+  label.textContent = `${n} words selected`;
+  btn.textContent = `+ Add ${n} words as phrase to Vocab`;
+  btn.disabled = false;
+}
+
+function clearMultiSel(ctx) {
+  multiSel[ctx].forEach(x => x.el.classList.remove('multi-sel'));
+  multiSel[ctx] = [];
+  document.getElementById('msel-' + ctx).style.display = 'none';
+}
+
+async function addPhraseToVocab(ctx) {
+  const sel = [...multiSel[ctx]];
+  if (sel.length < 2) return;
+  sel.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
+  const phrase = sel.map(x => x.word).join(' ');
+  const btn = document.getElementById('msel-addbtn-' + ctx);
+  btn.disabled = true;
+  btn.textContent = 'Translating…';
+  try {
+    const raw = await claude(`Translate the Hebrew phrase "${phrase}" to English as it is used together as an expression or compound noun.
+Return ONLY raw JSON (no markdown):
+{"meaning": "English translation of the complete phrase", "roman": "phonetic transliteration of the full phrase"}`);
+    const json = parseJSON(raw);
+    addToVocab(phrase, json.meaning, json.roman || '');
+    clearMultiSel(ctx);
+  } catch (e) {
+    btn.disabled = false;
+    updateMselBar(ctx);
+  }
+}
+
+// ─────────────────────────────────────────────
+// History helpers
+// ─────────────────────────────────────────────
+function saveHistory(type, entry) {
+  entry.id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+  entry.timestamp = new Date().toISOString();
+  if (type === 'explainer') {
+    histExplainer.unshift(entry);
+    if (histExplainer.length > HIST_MAX.explainer) histExplainer.pop();
+    localStorage.setItem('hla_history_explainer', JSON.stringify(histExplainer));
+    renderExplainerHistory();
+  } else if (type === 'journal') {
+    histJournal.unshift(entry);
+    if (histJournal.length > HIST_MAX.journal) histJournal.pop();
+    localStorage.setItem('hla_history_journal', JSON.stringify(histJournal));
+    renderJournalHistory();
+  } else {
+    histStory.unshift(entry);
+    if (histStory.length > HIST_MAX.story) histStory.pop();
+    localStorage.setItem('hla_history_story', JSON.stringify(histStory));
+    renderStoryHistory();
+  }
+}
+
+function deleteHistory(type, id) {
+  if (type === 'explainer') {
+    histExplainer = histExplainer.filter(x => x.id !== id);
+    localStorage.setItem('hla_history_explainer', JSON.stringify(histExplainer));
+    renderExplainerHistory();
+  } else if (type === 'journal') {
+    histJournal = histJournal.filter(x => x.id !== id);
+    localStorage.setItem('hla_history_journal', JSON.stringify(histJournal));
+    renderJournalHistory();
+  } else {
+    histStory = histStory.filter(x => x.id !== id);
+    localStorage.setItem('hla_history_story', JSON.stringify(histStory));
+    renderStoryHistory();
+  }
+}
+
+function clearHistory(type) {
+  if (!confirm('Clear all history?')) return;
+  if (type === 'explainer') {
+    histExplainer = []; localStorage.setItem('hla_history_explainer', '[]'); renderExplainerHistory();
+  } else if (type === 'journal') {
+    histJournal = []; localStorage.setItem('hla_history_journal', '[]'); renderJournalHistory();
+  } else {
+    histStory = []; localStorage.setItem('hla_history_story', '[]'); renderStoryHistory();
+  }
+}
+
+function toggleHistory(type) {
+  const body    = document.getElementById('histBody-'    + type);
+  const chevron = document.getElementById('histChevron-' + type);
+  const isOpen  = body.style.display !== 'none';
+  body.style.display = isOpen ? 'none' : 'block';
+  chevron.classList.toggle('open', !isOpen);
+}
+
+function renderExplainerHistory() {
+  const section = document.getElementById('histSection-explainer');
+  document.getElementById('histCount-explainer').textContent = histExplainer.length;
+  section.style.display = histExplainer.length > 0 ? 'block' : 'none';
+  document.getElementById('histList-explainer').innerHTML = histExplainer.map(e => `
+    <div class="history-item" onclick="loadExplainerHistory('${e.id}')">
+      <div class="history-item-header">
+        <span class="history-item-preview" dir="rtl">${esc(e.input.slice(0,80))}${e.input.length>80?'…':''}</span>
+        <span class="history-item-time">${fmtDate(e.timestamp)}</span>
+        <button class="history-del-btn" onclick="event.stopPropagation();deleteHistory('explainer','${e.id}')" title="Delete">×</button>
+      </div>
+      ${e.overall_translation ? `<div class="history-item-meta">${esc(e.overall_translation.slice(0,100))}${e.overall_translation.length>100?'…':''}</div>` : ''}
+    </div>`).join('') || '<div class="empty-state">No history yet.</div>';
+}
+
+function renderJournalHistory() {
+  const section = document.getElementById('histSection-journal');
+  document.getElementById('histCount-journal').textContent = histJournal.length;
+  section.style.display = histJournal.length > 0 ? 'block' : 'none';
+  document.getElementById('histList-journal').innerHTML = histJournal.map(e => `
+    <div class="history-item" onclick="loadJournalHistory('${e.id}')">
+      <div class="history-item-header">
+        <span class="history-item-preview" dir="${e.mode==='heb'?'rtl':'ltr'}">${esc(e.input.slice(0,80))}${e.input.length>80?'…':''}</span>
+        <span class="history-item-time">${fmtDate(e.timestamp)}</span>
+        <button class="history-del-btn" onclick="event.stopPropagation();deleteHistory('journal','${e.id}')" title="Delete">×</button>
+      </div>
+      <div class="history-item-meta">${e.mode==='heb'?'Hebrew → Feedback':'English → Hebrew'}</div>
+    </div>`).join('') || '<div class="empty-state">No history yet.</div>';
+}
+
+function renderStoryHistory() {
+  const section = document.getElementById('histSection-story');
+  document.getElementById('histCount-story').textContent = histStory.length;
+  section.style.display = histStory.length > 0 ? 'block' : 'none';
+  document.getElementById('histList-story').innerHTML = histStory.map(e => `
+    <div class="history-item" onclick="loadStoryHistory('${e.id}')">
+      <div class="history-item-header">
+        <span class="history-item-preview" dir="rtl">${esc(e.text.slice(0,80))}${e.text.length>80?'…':''}</span>
+        <span class="history-item-time">${fmtDate(e.timestamp)}</span>
+        <button class="history-del-btn" onclick="event.stopPropagation();deleteHistory('story','${e.id}')" title="Delete">×</button>
+      </div>
+      <div class="history-item-meta">${esc(e.level)} · ${esc(e.length)}</div>
+    </div>`).join('') || '<div class="empty-state">No history yet.</div>';
+}
+
+function loadExplainerHistory(id) {
+  const e = histExplainer.find(x => x.id === id);
+  if (!e) return;
+  document.getElementById('explainerInput').value = e.input;
+  document.getElementById('overallTransBox').textContent = e.overall_translation || '';
+  renderWordGrid(e.words);
+  document.getElementById('analysisBox').textContent = e.analysis;
+  clearMultiSel('explainer');
+  document.getElementById('explainResults').style.display = 'block';
+  showTabChat('explainer', `Hebrew text: ${e.input}\n\nOverall translation: ${e.overall_translation}\n\nAnalysis: ${e.analysis}`);
+  document.getElementById('tab-explainer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function loadJournalHistory(id) {
+  const e = histJournal.find(x => x.id === id);
+  if (!e) return;
+  setJournalMode(e.mode);
+  document.getElementById('journalInput').value = e.input;
+  if (e.mode === 'heb') {
+    const box = document.getElementById('feedbackBox');
+    box.dir = 'ltr'; box.style.fontSize = ''; box.style.lineHeight = '';
+    box.textContent = e.output;
+    document.getElementById('journalWordInfo').style.display = 'none';
+    document.getElementById('retransJournalBtn').style.display = 'none';
+  } else {
+    renderJournalHebrew(e.output);
+    document.getElementById('retransJournalBtn').style.display = '';
+  }
+  document.getElementById('journalResult').style.display = 'block';
+  showTabChat('journal', e.mode === 'heb'
+    ? `Hebrew journal entry: ${e.input}\n\nFeedback: ${e.output}`
+    : `English original: ${e.input}\n\nHebrew translation: ${e.output}`);
+}
+
+function loadStoryHistory(id) {
+  const e = histStory.find(x => x.id === id);
+  if (!e) return;
+  renderStory(e.text);
+  document.getElementById('storyCard').style.display = 'block';
+  showTabChat('story', `Hebrew story (${e.level}, ${e.length}):\n\n${e.text}`);
+}
+
+// ─────────────────────────────────────────────
+// TAB 1 — TEXT EXPLAINER
+// ─────────────────────────────────────────────
+async function analyzeText() {
+  const text = document.getElementById('explainerInput').value.trim();
+  if (!text) return;
+  showLoading('explainLoad'); setError('explainErr', '');
+  document.getElementById('explainResults').style.display = 'none';
+  document.getElementById('chat-explainer').style.display = 'none';
+  clearMultiSel('explainer');
+
+  try {
+    const raw = await claude(`You are an expert Hebrew language teacher. When adding nikkud and analyzing Hebrew, ensure every diacritic is placed with complete accuracy. Double-check all nikkud placement before returning.
+
+Analyze this Hebrew text: "${text}"
+
+IMPORTANT: Include nikkud (Hebrew vowel diacritics) on all Hebrew words in your response.
+
+Return ONLY a raw JSON object (no markdown, no extra text) with this exact shape:
+{
+  "overall_translation": "Full natural English translation of the entire text",
+  "words": [
+    {"word": "Hebrew word with nikkud", "roman": "phonetic transliteration", "translation": "English meaning", "pos": "part of speech"}
+  ],
+  "analysis": "2–4 sentences explaining the sentence structure and notable grammar."
+}
+List every word in order, including particles, prepositions, and conjunctions.`, 4000);
+
+    const json = parseJSON(raw);
+    document.getElementById('overallTransBox').textContent = json.overall_translation || '';
+    renderWordGrid(json.words);
+    document.getElementById('analysisBox').textContent = json.analysis;
+    document.getElementById('explainResults').style.display = 'block';
+    showTabChat('explainer', `Hebrew text: ${text}\n\nOverall translation: ${json.overall_translation}\n\nAnalysis: ${json.analysis}`);
+    saveHistory('explainer', { input: text, overall_translation: json.overall_translation || '', words: json.words, analysis: json.analysis });
+  } catch (e) {
+    if (e instanceof SyntaxError) {
+      setError('explainErr', 'Text too long to analyze — please try a shorter passage.');
+    } else {
+      setError('explainErr', e.message);
+    }
+  } finally {
+    hideLoading('explainLoad');
+  }
+}
+
+function renderWordGrid(words) {
+  document.getElementById('wordGrid').innerHTML = words.map(w => {
+    const saved = !!vocab.find(v => stripNikkud(v.word) === stripNikkud(w.word));
+    return `<div class="word-tile" data-word="${esc(w.word)}" data-meaning="${esc(w.translation)}" data-roman="${esc(w.roman)}" onclick="selectTileWord(this)">
+      <span class="w-hebrew">${esc(w.word)}</span>
+      <span class="w-roman">${esc(w.roman)}</span>
+      <span class="w-trans">${esc(w.translation)}</span>
+      <span class="w-pos">${esc(w.pos)}</span>
+      <button class="add-vocab-btn${saved?' saved':''}" ${saved?'disabled':''} onclick="event.stopPropagation();addVocabFromTile(this)">${saved?'Saved':'+ Add to Vocab'}</button>
+    </div>`;
+  }).join('');
+}
+
+function selectTileWord(el) {
+  toggleMultiSel('explainer', el.dataset.word, el);
+}
+
+function addVocabFromTile(btn) {
+  const tile = btn.closest('.word-tile');
+  addToVocab(tile.dataset.word, tile.dataset.meaning, tile.dataset.roman);
+  btn.textContent = 'Saved'; btn.classList.add('saved'); btn.disabled = true;
+}
+
+// ─────────────────────────────────────────────
+// TAB 2 — CLICK-TO-TRANSLATE
+// ─────────────────────────────────────────────
+function loadClickText() {
+  const text = document.getElementById('translateInput').value.trim();
+  if (!text) return;
+  const display = document.getElementById('clickDisplay');
+  clearMultiSel('translate');
+  const tokens = text.split(/(\s+)/);
+  display.innerHTML = tokens.map(tok => {
+    if (/^\s+$/.test(tok)) return tok;
+    const clean = tok.replace(/[.,!?;:"״׃\-]/g, '');
+    if (!clean) return esc(tok);
+    return `<span class="hw" data-word="${esc(clean)}" onclick="clickWord(this)">${esc(tok)}</span>`;
+  }).join('');
+  document.getElementById('transInfo').style.display = 'none';
+  document.getElementById('clickCard').style.display = 'block';
+  showTabChat('translate', `Hebrew text: ${text}`);
+}
+
+async function clickWord(el) {
+  const word = el.dataset.word;
+
+  // Toggle multi-selection
+  toggleMultiSel('translate', word, el);
+
+  const existing = vocab.find(v => stripNikkud(v.word) === stripNikkud(word));
+  const infoEl  = document.getElementById('transInfo');
+  const wordEl  = document.getElementById('tiWord');
+  const romanEl = document.getElementById('tiRoman');
+  const meanEl  = document.getElementById('tiMeaning');
+
+  if (existing) {
+    wordEl.textContent = existing.word; romanEl.textContent = existing.roman || ''; meanEl.textContent = existing.meaning;
+    infoEl.style.display = 'block'; el.classList.add('done');
+    return;
+  }
+
+  showLoading('wordLoad'); infoEl.style.display = 'none';
+  try {
+    const context = document.getElementById('translateInput').value.trim();
+    const raw = await claude(`Translate the Hebrew word "${word}" to English.
+Context sentence: "${context}"
+Return ONLY raw JSON (no markdown):
+{"meaning": "English translation", "roman": "transliteration"}`);
+    const json = parseJSON(raw);
+    wordEl.textContent = word; romanEl.textContent = json.roman || ''; meanEl.textContent = json.meaning;
+    infoEl.style.display = 'block'; el.classList.add('done');
+    addToVocab(word, json.meaning, json.roman || '');
+  } catch (e) {
+    meanEl.textContent = 'Error: ' + e.message; infoEl.style.display = 'block';
+  } finally {
+    hideLoading('wordLoad');
+  }
+}
+
+function addToVocab(word, meaning, roman) {
+  if (vocab.find(v => stripNikkud(v.word) === stripNikkud(word))) return;
+  vocab.push({ word, meaning, roman });
+  localStorage.setItem('hla_vocab', JSON.stringify(vocab));
+  renderVocab();
+}
+
+function removeVocab(i) {
+  vocab.splice(i, 1);
+  localStorage.setItem('hla_vocab', JSON.stringify(vocab));
+  renderVocab();
+}
+
+function clearVocab() {
+  if (!confirm('Clear all saved vocabulary?')) return;
+  vocab = []; localStorage.setItem('hla_vocab', JSON.stringify(vocab)); renderVocab();
+}
+
+function renderVocab() {
+  const el = document.getElementById('vocabListEl');
+  document.getElementById('vocabCount').textContent = vocab.length;
+  if (vocab.length === 0) {
+    el.innerHTML = '<div class="empty-state">No words yet — load a text and click words to translate them.</div>';
+    return;
+  }
+  el.innerHTML = vocab.map((v, i) => `
+    <div class="vocab-item">
+      <span class="vi-hebrew">${esc(v.word)}</span>
+      <span class="vi-roman">${esc(v.roman)}</span>
+      <span class="vi-meaning">${esc(v.meaning)}</span>
+      <button class="vi-del" onclick="removeVocab(${i})" title="Remove">×</button>
+    </div>`).join('');
+}
+
+// ─────────────────────────────────────────────
+// TAB 3 — HEBREW JOURNAL
+// ─────────────────────────────────────────────
+function setJournalMode(mode) {
+  journalMode = mode;
+  const input = document.getElementById('journalInput');
+  document.getElementById('modeHebBtn').classList.toggle('active', mode === 'heb');
+  document.getElementById('modeEngBtn').classList.toggle('active', mode === 'eng');
+  document.getElementById('journalResult').style.display = 'none';
+  document.getElementById('chat-journal').style.display = 'none';
+  document.getElementById('retransJournalBtn').style.display = 'none';
+  clearMultiSel('journal');
+  if (mode === 'heb') {
+    input.dir = 'rtl'; input.placeholder = 'כתבו כאן בעברית...';
+    document.getElementById('journalCardTitle').textContent = 'Write in Hebrew — get grammar and vocabulary feedback';
+    document.getElementById('journalSubmitBtn').textContent = 'Get Feedback';
+    document.getElementById('journalResultTitle').textContent = 'Feedback';
+  } else {
+    input.dir = 'ltr'; input.placeholder = 'Write in English and get the Hebrew translation...';
+    document.getElementById('journalCardTitle').textContent = 'Write in English — get a correct Hebrew translation';
+    document.getElementById('journalSubmitBtn').textContent = 'Translate to Hebrew';
+    document.getElementById('journalResultTitle').textContent = 'Hebrew Translation';
+  }
+}
+
+async function submitJournal() {
+  const text = document.getElementById('journalInput').value.trim();
+  if (!text) return;
+  showLoading('journalLoad'); setError('journalErr', '');
+  document.getElementById('journalResult').style.display = 'none';
+  document.getElementById('chat-journal').style.display = 'none';
+  clearMultiSel('journal');
+
+  try {
+    if (journalMode === 'heb') {
+      const feedback = await claude(`A Hebrew language learner wrote the following journal entry:\n\n"${text}"\n\nProvide clear, encouraging feedback in English with these sections:\n1. Grammar — identify any errors, explain what is wrong and how to fix it\n2. Vocabulary — suggest improvements or note good word choices\n3. What you did well — be specific\n4. One key tip to improve\n\nBe constructive and supportive. Use short paragraphs.`);
+      const box = document.getElementById('feedbackBox');
+      box.dir = 'ltr'; box.style.fontSize = ''; box.style.lineHeight = '';
+      box.textContent = feedback;
+      document.getElementById('journalWordInfo').style.display = 'none';
+      document.getElementById('retransJournalBtn').style.display = 'none';
+      document.getElementById('journalResult').style.display = 'block';
+      showTabChat('journal', `Hebrew journal entry: ${text}\n\nFeedback: ${feedback}`);
+      saveHistory('journal', { mode: 'heb', input: text, output: feedback });
+    } else {
+      const hebrewText = await claude(`You are an expert Hebrew translator. Translate the following English text into natural, grammatically perfect modern Israeli Hebrew. Write in casual, everyday spoken Israeli Hebrew — the kind a young Israeli would use in a text message or conversation with a friend. Avoid formal, literary, or biblical Hebrew. Use common colloquial expressions where natural. For example, prefer אחלה over מצוין, and prefer the informal forms Israelis actually use in daily speech. Return ONLY the Hebrew translation as a single clean sentence or paragraph. Do not provide multiple options, do not explain your choices, do not show alternatives, do not include any English text in your response whatsoever. Include nikkud (Hebrew vowel diacritics) on all Hebrew words.\n\n"${text}"`);
+      renderJournalHebrew(hebrewText.trim());
+      document.getElementById('retransJournalBtn').style.display = '';
+      document.getElementById('journalResult').style.display = 'block';
+      showTabChat('journal', `English original: ${text}\n\nHebrew translation: ${hebrewText.trim()}`);
+      saveHistory('journal', { mode: 'eng', input: text, output: hebrewText.trim() });
+    }
+  } catch (e) {
+    setError('journalErr', e.message);
+  } finally {
+    hideLoading('journalLoad');
+  }
+}
+
+function renderJournalHebrew(text) {
+  const box = document.getElementById('feedbackBox');
+  box.dir = 'rtl'; box.style.fontSize = '1.25rem'; box.style.lineHeight = '2.2';
+  const tokens = text.split(/(\s+)/);
+  box.innerHTML = tokens.map(tok => {
+    if (/^\s+$/.test(tok)) return tok;
+    const clean = tok.replace(/[.,!?;:"״׃\-]/g, '').trim();
+    if (!clean) return esc(tok);
+    return `<span class="hw-journal" data-word="${esc(clean)}" onclick="clickJournalWord(this)">${esc(tok)}</span>`;
+  }).join('');
+  document.getElementById('journalWordInfo').style.display = 'none';
+}
+
+async function clickJournalWord(el) {
+  const word = el.dataset.word;
+  const key  = stripNikkud(word);
+
+  // Toggle multi-select
+  toggleMultiSel('journal', word, el);
+
+  // Single-word info panel
+  document.querySelectorAll('.hw-journal.selected').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+
+  const infoEl = document.getElementById('journalWordInfo');
+  const hebEl  = document.getElementById('jwiHebrew');
+  const romanEl= document.getElementById('jwiRoman');
+  const posEl  = document.getElementById('jwiPos');
+  const meanEl = document.getElementById('jwiMeaning');
+  const addBtn = document.getElementById('jwiAddBtn');
+
+  if (journalWordCache[key]) {
+    const c = journalWordCache[key];
+    currentJournalWord = { word, ...c };
+    hebEl.textContent = word; romanEl.textContent = c.roman||''; posEl.textContent = c.pos||''; meanEl.textContent = c.meaning;
+    const already = !!vocab.find(v => stripNikkud(v.word) === key);
+    addBtn.textContent = already ? 'Already saved' : '+ Add to Vocab';
+    addBtn.classList.toggle('saved', already); addBtn.disabled = already;
+    infoEl.style.display = 'block';
+    return;
+  }
+
+  showLoading('jwLoad'); infoEl.style.display = 'none';
+  try {
+    const context = document.getElementById('journalInput').value.trim();
+    const raw = await claude(`Translate the Hebrew word "${word}" to English.\nContext: "${context}"\nReturn ONLY raw JSON (no markdown):\n{"meaning": "English translation", "roman": "phonetic transliteration", "pos": "part of speech"}`);
+    const json = parseJSON(raw);
+    journalWordCache[key] = { meaning: json.meaning, roman: json.roman||'', pos: json.pos||'' };
+    currentJournalWord = { word, ...journalWordCache[key] };
+    hebEl.textContent = word; romanEl.textContent = json.roman||''; posEl.textContent = json.pos||''; meanEl.textContent = json.meaning;
+    const already = !!vocab.find(v => stripNikkud(v.word) === key);
+    addBtn.textContent = already ? 'Already saved' : '+ Add to Vocab';
+    addBtn.classList.toggle('saved', already); addBtn.disabled = already;
+    infoEl.style.display = 'block';
+  } catch (e) {
+    meanEl.textContent = 'Error: ' + e.message; infoEl.style.display = 'block';
+  } finally {
+    hideLoading('jwLoad');
+  }
+}
+
+function addJournalWordToVocab() {
+  if (!currentJournalWord) return;
+  const { word, meaning, roman } = currentJournalWord;
+  addToVocab(word, meaning, roman);
+  const btn = document.getElementById('jwiAddBtn');
+  btn.textContent = 'Saved'; btn.classList.add('saved'); btn.disabled = true;
+}
+
+// ─────────────────────────────────────────────
+// TAB 4 — STORY GENERATOR
+// ─────────────────────────────────────────────
+function pickLevel(btn) {
+  document.querySelectorAll('#levelPills .level-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); storyLevel = btn.dataset.level;
+}
+function pickLength(btn) {
+  document.querySelectorAll('#lengthPills .level-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); storyLength = btn.dataset.length;
+}
+
+const levelDesc = {
+  beginner:     'beginner (simple present tense, very common vocabulary, short sentences of 5–8 words)',
+  intermediate: 'intermediate (mix of past and present tense, moderately varied vocabulary, compound sentences)',
+  advanced:     'advanced (varied tenses including future, rich vocabulary, complex sentence structures, idiomatic phrases)'
+};
+const lengthDesc = {
+  short:  'under 200 words (about 5–8 sentences)',
+  medium: 'under 500 words (about 10–18 sentences)',
+  long:   'under 1000 words (about 20–35 sentences)'
+};
+
+async function generateStory() {
+  showLoading('storyLoad'); setError('storyErr', '');
+  document.getElementById('storyCard').style.display = 'none';
+  document.getElementById('chat-story').style.display = 'none';
+
+  try {
+    const raw = await claude(`You are an expert Hebrew language teacher. Generate grammatically perfect, natural Hebrew that a native speaker would write. Each sentence must be grammatically correct modern Israeli Hebrew. Write in casual, everyday spoken Israeli Hebrew — the kind a young Israeli would use in a text message or conversation with a friend. Avoid formal, literary, or biblical Hebrew. Use common colloquial expressions where natural. For example, prefer אחלה over מצוין, and prefer the informal forms Israelis actually use in daily speech. Double-check every sentence for grammatical accuracy before returning it.
+
+Write a Hebrew story for a ${levelDesc[storyLevel]} learner.
+
+Requirements:
+- Length: ${lengthDesc[storyLength]}
+- Include nikkud (Hebrew vowel diacritics) on all Hebrew words
+- Return only the Hebrew story sentences with no markdown, no headings, no hashtags, no asterisks, no formatting symbols of any kind
+- Use proper Hebrew punctuation and end each sentence with a period or appropriate mark
+- Do NOT include transliteration, translation, or any English text`);
+
+    renderStory(raw.trim());
+    document.getElementById('storyCard').style.display = 'block';
+    showTabChat('story', `Hebrew story (${storyLevel}, ${storyLength}):\n\n${raw.trim()}`);
+    saveHistory('story', { level: storyLevel, length: storyLength, text: raw.trim() });
+  } catch (e) {
+    setError('storyErr', e.message);
+  } finally {
+    hideLoading('storyLoad');
+  }
+}
+
+function renderStory(text) {
+  const container = document.getElementById('storyText');
+  const sentences = text.match(/[^.!?׃\n]+[.!?׃]?/g) || [text];
+  container.innerHTML = sentences.map(s => s.trim()).filter(s => s.length > 1)
+    .map((s, i) => `<span class="ss" data-i="${i}" onclick="translateSentence(this)">${esc(s)}</span> `)
+    .join('');
+}
+
+async function translateSentence(el) {
+  if (el.classList.contains('done')) {
+    const next = el.nextElementSibling;
+    if (next && next.classList.contains('ss-chat')) next.remove();
+    el.classList.remove('done');
+    return;
+  }
+  const sentence = el.textContent.trim();
+  try {
+    const tr = await claude(`Translate this Hebrew sentence to natural English. Return only the English translation, nothing else.\n\n"${sentence}"`);
+    el.classList.add('done');
+    const chatDiv = document.createElement('span');
+    chatDiv.className = 'ss-chat';
+    const msgDiv = document.createElement('div');
+    msgDiv.className = 'chat-messages';
+    msgDiv.innerHTML = `<span class="ss-trans" style="display:inline;border:none;padding:0;background:none;">${esc(tr.trim())}</span>`;
+    const inputRow = document.createElement('div');
+    inputRow.className = 'chat-input-row';
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.placeholder = 'Ask a follow-up question about this sentence…';
+    const sendBtn = document.createElement('button');
+    sendBtn.textContent = 'Ask';
+    sendBtn.onclick = () => sendSentenceChat(inp, msgDiv, sendBtn, sentence);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') sendBtn.click(); });
+    inputRow.appendChild(inp); inputRow.appendChild(sendBtn);
+    chatDiv.appendChild(msgDiv); chatDiv.appendChild(inputRow);
+    el.insertAdjacentElement('afterend', chatDiv);
+  } catch (e) { console.error('Sentence translate error:', e); }
+}
+
+async function sendSentenceChat(inp, msgDiv, btn, sentence) {
+  const q = inp.value.trim(); if (!q) return;
+  inp.value = ''; btn.disabled = true;
+  const qEl = document.createElement('div'); qEl.className = 'chat-q'; qEl.textContent = 'Q: ' + q; msgDiv.appendChild(qEl);
+  const aEl = document.createElement('div'); aEl.className = 'chat-a'; aEl.textContent = '…'; msgDiv.appendChild(aEl);
+  try {
+    const answer = await claude(`A Hebrew learner is studying this sentence: "${sentence}"\n\nThey ask: "${q}"\n\nAnswer helpfully and concisely, focusing on the Hebrew language aspect.`);
+    aEl.innerHTML = renderMarkdown(answer.trim());
+  } catch (e) { aEl.textContent = 'Error: ' + e.message; }
+  finally { btn.disabled = false; }
+}
+
+// ─────────────────────────────────────────────
+// Retranslate
+// ─────────────────────────────────────────────
+async function retranslateExplainer() {
+  const text = document.getElementById('explainerInput').value.trim();
+  if (!text) return;
+  const btn = document.getElementById('retransExplainerBtn');
+  btn.disabled = true;
+  showLoading('explainLoad'); setError('explainErr', '');
+  try {
+    const raw = await claude(`You are an expert Hebrew language teacher. When adding nikkud and analyzing Hebrew, ensure every diacritic is placed with complete accuracy. Double-check all nikkud placement before returning.
+
+Analyze this Hebrew text: "${text}"
+
+Note: Your previous response had an error. Please provide a fresh, accurate translation and analysis.
+IMPORTANT: Include nikkud (Hebrew vowel diacritics) on all Hebrew words in your response.
+
+Return ONLY a raw JSON object (no markdown, no extra text) with this exact shape:
+{
+  "overall_translation": "Full natural English translation of the entire text",
+  "words": [
+    {"word": "Hebrew word with nikkud", "roman": "phonetic transliteration", "translation": "English meaning", "pos": "part of speech"}
+  ],
+  "analysis": "2–4 sentences explaining the sentence structure and notable grammar."
+}
+List every word in order, including particles, prepositions, and conjunctions.`, 4000);
+    const json = parseJSON(raw);
+    document.getElementById('overallTransBox').textContent = json.overall_translation || '';
+    renderWordGrid(json.words);
+    document.getElementById('analysisBox').textContent = json.analysis;
+    showTabChat('explainer', `Hebrew text: ${text}\n\nOverall translation: ${json.overall_translation}\n\nAnalysis: ${json.analysis}`);
+  } catch (e) {
+    if (e instanceof SyntaxError) {
+      setError('explainErr', 'Text too long to analyze — please try a shorter passage.');
+    } else {
+      setError('explainErr', e.message);
+    }
+  } finally {
+    hideLoading('explainLoad');
+    btn.disabled = false;
+  }
+}
+
+async function retranslateJournal() {
+  const text = document.getElementById('journalInput').value.trim();
+  if (!text) return;
+  const btn = document.getElementById('retransJournalBtn');
+  btn.disabled = true;
+  showLoading('journalLoad'); setError('journalErr', '');
+  clearMultiSel('journal');
+  try {
+    const hebrewText = await claude(`You are an expert Hebrew translator. Translate the following English text into natural, grammatically perfect modern Israeli Hebrew. Write in casual, everyday spoken Israeli Hebrew — the kind a young Israeli would use in a text message or conversation with a friend. Avoid formal, literary, or biblical Hebrew. Use common colloquial expressions where natural. For example, prefer אחלה over מצוין, and prefer the informal forms Israelis actually use in daily speech. Return ONLY the Hebrew translation as a single clean sentence or paragraph. Do not provide multiple options, do not explain your choices, do not show alternatives, do not include any English text in your response whatsoever. Include nikkud (Hebrew vowel diacritics) on all Hebrew words. Your previous translation had an error — provide a completely fresh, accurate translation.\n\n"${text}"`);
+    renderJournalHebrew(hebrewText.trim());
+    showTabChat('journal', `English original: ${text}\n\nHebrew translation: ${hebrewText.trim()}`);
+  } catch (e) {
+    setError('journalErr', e.message);
+  } finally {
+    hideLoading('journalLoad');
+    btn.disabled = false;
+  }
+}
+
+async function retranslateStory() {
+  const btn = document.getElementById('retransStoryBtn');
+  btn.disabled = true;
+  showLoading('storyLoad'); setError('storyErr', '');
+  try {
+    const raw = await claude(`You are an expert Hebrew language teacher. Generate grammatically perfect, natural Hebrew that a native speaker would write. Each sentence must be grammatically correct modern Israeli Hebrew. Write in casual, everyday spoken Israeli Hebrew — the kind a young Israeli would use in a text message or conversation with a friend. Avoid formal, literary, or biblical Hebrew. Use common colloquial expressions where natural. For example, prefer אחלה over מצוין, and prefer the informal forms Israelis actually use in daily speech. Double-check every sentence for grammatical accuracy before returning it.
+
+Write a Hebrew story for a ${levelDesc[storyLevel]} learner.
+
+Your previous story had an error. Please generate a fresh, accurate story.
+Requirements:
+- Length: ${lengthDesc[storyLength]}
+- Include nikkud (Hebrew vowel diacritics) on all Hebrew words
+- Return only the Hebrew story sentences with no markdown, no headings, no hashtags, no asterisks, no formatting symbols of any kind
+- Use proper Hebrew punctuation and end each sentence with a period or appropriate mark
+- Do NOT include transliteration, translation, or any English text`);
+    renderStory(raw.trim());
+    showTabChat('story', `Hebrew story (${storyLevel}, ${storyLength}):\n\n${raw.trim()}`);
+  } catch (e) {
+    setError('storyErr', e.message);
+  } finally {
+    hideLoading('storyLoad');
+    btn.disabled = false;
+  }
+}
+
+// ─────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────
+function updateExplainerCharWarn() {
+  const len = document.getElementById('explainerInput').value.length;
+  document.getElementById('explainerCharWarn').textContent =
+    len > 500 ? 'Long texts may take longer to analyze.' : '';
+}
+
+function renderMarkdown(text) {
+  return esc(text)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/\n/g, '<br>');
+}
+
+function esc(str) {
+  if (str == null) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
